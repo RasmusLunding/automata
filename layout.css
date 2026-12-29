@@ -118,3 +118,11 @@ input[type=range] { width: 100%; margin: 0; }
     margin-right: 1vw;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .go-deeper { animation: ember-pulse 4.8s ease-in-out infinite; }
+}
+@keyframes ember-pulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.14); }
+}
