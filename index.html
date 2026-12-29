@@ -917,12 +917,28 @@ function createPlayer(panel, index) {
 
   // The three original sound anchors occupy the top and two lower corners.
   const horizontalScale = (400 - pentagon[2].x) / (400 - vertices[1].x);
+  // The pentagon is symmetric. Its centre height is the mean of its five vertices.
+  const pentagonCentreY = pentagon.reduce((sum, p) => sum + p.y, 0) / pentagon.length;
+  const topY = vertices[0].y, baseY = vertices[1].y;
+  const topBias = (baseY - pentagonCentreY) / (pentagonCentreY - topY)
+    * (centre.y - topY) / (baseY - centre.y);
+
+  // A projective map moves the equal-gain point while fixing all three sound
+  // anchors and keeping straight segments straight, including the guides.
+  function projectPoint(point, bias, scale) {
+    const topWeight = (baseY - point.y) / (baseY - topY);
+    const divisor = 1 + (bias - 1) * topWeight;
+    return {
+      x: centre.x + (point.x - centre.x) * scale / divisor,
+      y: baseY - (baseY - topY) * bias * topWeight / divisor
+    };
+  }
   function displayPoint(point) {
-    return deeper ? {x:400 + (point.x - 400) * horizontalScale, y:point.y} : point;
+    return deeper ? projectPoint(point, topBias, horizontalScale) : point;
   }
   function setDisplayPoint(point) {
     const position = constrain(point, deeper ? pentagon : vertices);
-    const logical = deeper ? {x:400 + (position.x - 400) / horizontalScale, y:position.y} : position;
+    const logical = deeper ? projectPoint(position, 1 / topBias, 1 / horizontalScale) : position;
     setMix(logical, position);
   }
   function setMix(point, position) {
@@ -1065,7 +1081,7 @@ function createPlayer(panel, index) {
   });
 
   function drawPath() {
-    const points = path.points.map((point, index) =>
+    const points = path.points.map(displayPoint).map((point, index) =>
       (index ? 'L' : 'M') + point.x.toFixed(2) + ' ' + point.y.toFixed(2)
     );
     trace.setAttribute('d', points.join(' ') + (path.closed ? 'Z' : ''));
@@ -1116,10 +1132,14 @@ function createPlayer(panel, index) {
     const outline = deeper ? pentagon : vertices;
     pad.querySelector('.plane').setAttribute('points', outline.map(p => p.x + ',' + p.y).join(' '));
     pad.querySelector('.mix-hit-area').setAttribute('points', deeper ? '400,96 140,285 239,591 561,591 660,285' : '400,90 113,588 687,588');
-    for (const shape of [trace, pad.querySelector('.guide')]) {
-      if (deeper) shape.setAttribute('transform', 'translate(400 0) scale(' + horizontalScale + ' 1) translate(-400 0)');
-      else shape.removeAttribute('transform');
-    }
+    const guides = vertices.map((start, index) => {
+      const a = vertices[(index + 1) % 3], b = vertices[(index + 2) % 3];
+      const from = displayPoint(start);
+      const to = displayPoint({x:(a.x + b.x)/2, y:(a.y + b.y)/2});
+      return 'M' + from.x + ' ' + from.y + 'L' + to.x + ' ' + to.y;
+    });
+    pad.querySelector('.guide').setAttribute('d', guides.join(' '));
+    drawPath();
     pad.classList.toggle('pentagon', deeper);
     pad.querySelector('.plane').style.fill = deeper ? 'url("' + location.href.split('#')[0] + '#burnt-orange")' : '';
     const name = deeper ? 'Pentagon' : 'Triangle';
@@ -1134,7 +1154,6 @@ function createPlayer(panel, index) {
     showLayer();
   };
   window.addEventListener('popstate', showLayer);
-  drawPath();
   mixPoint = centre;
   showLayer();
   </script>
