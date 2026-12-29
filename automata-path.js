@@ -27,6 +27,31 @@
   }
   return{name,centre,points,length,pointAt,weights,closed};
  }
+ // Use the same rose construction as 3Petal in the pentagon's own space.
+ function fivePetal(corners) {
+  const origin = corners.reduce((sum, p) => ({
+   x: sum.x + p.x / 5, y: sum.y + p.y / 5
+  }), {x: 0, y: 0});
+  const rose = Array.from({length: 4001}, (_, i) => {
+   const angle = -Math.PI / 10 + Math.PI * i / 4000;
+   const r = Math.cos(5 * angle);
+   return {x: r * Math.sin(angle), y: -r * Math.cos(angle)};
+  });
+  // Largest uniform scale that keeps every segment inside the convex outline.
+  let scale = Infinity;
+  for (let i = 0; i < corners.length; i++) {
+   const a = corners[i], b = corners[(i + 1) % corners.length];
+   const dx = b.x - a.x, dy = b.y - a.y;
+   const inside = dy * (origin.x - a.x) - dx * (origin.y - a.y);
+   for (const p of rose) {
+    const outward = dx * p.y - dy * p.x;
+    if (outward > 0) scale = Math.min(scale, inside / outward);
+   }
+  }
+  const points = rose.map(p => ({x: origin.x + scale*p.x, y: origin.y + scale*p.y}));
+  for (let i = 0; i < points.length; i += 800) points[i] = {...origin};
+  return makePath('5Petal', points);
+ }
  const path=makePath('3Petal',points);
  // Seven evenly spaced outward turns, centred in the triangle's incircle.
  const singleSpiral=Array.from({length:4201},(_,i)=>{
@@ -60,6 +85,7 @@
  const triangle=makePath('Triangle',[{x:400,y:578},{x:670,y:578},{x:400,y:110},{x:130,y:578},{x:400,y:578}]);
  triangle.start=triangle.points[0];
  const paths={trace1:path,spiral1:makePath('1Spiral',singleSpiral,false),spiral3:makePath('3Spiral',triple),triangle};
+ path.fivePetal = fivePetal;
  path.paths=paths;
  if(typeof module==='object'&&module.exports)module.exports=path;else {root.automataPath=path;root.automataPaths=paths;}
 })(typeof window==='object'?window:this);
