@@ -115,13 +115,13 @@
    }
    return scale;
   }
-  const spiral = singleSpiral.map(p => {
-   const dx = p.x-centre.x, dy = p.y-centre.y;
-   const radius = Math.hypot(dx, dy);
-   if (!radius) return {...origin};
-   const scale = 0.97 * radius / 156 * edgeScale(dx, dy);
-   return {x: origin.x + dx*scale, y: origin.y + dy*scale};
-  });
+  // One scale for all angles preserves the original spiral's pitch and curvature.
+  const spiralScale = 0.97 * singleSpiral.reduce((limit, p) =>
+   Math.min(limit, edgeScale(p.x - centre.x, p.y - centre.y)), Infinity);
+  const spiral = singleSpiral.map(p => ({
+   x: origin.x + (p.x - centre.x) * spiralScale,
+   y: origin.y + (p.y - centre.y) * spiralScale
+  }));
   // A single affine fit keeps all three coils and their connectors smooth.
   const offsets = triple.map(p => ({x: (p.x-centre.x)*1.25, y: p.y-centre.y}));
   const scale = 0.97 * offsets.reduce((limit,p) => Math.min(limit, edgeScale(p.x,p.y)), Infinity);
