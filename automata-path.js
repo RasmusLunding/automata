@@ -27,6 +27,22 @@
   }
   return{name,centre,points,length,pointAt,weights,closed};
  }
+ // Each half-petal is a quadratic arc whose endpoints are the centre and
+ // the actual sound vertex. Separate shoulders give the loop its width.
+ function cornerPetals(origin, tips) {
+  const points = [];
+  for (const tip of tips) {
+   const dx = tip.x - origin.x, dy = tip.y - origin.y;
+   for (let i = 0; i < 800; i++) {
+    const outward = i <= 400;
+    const t = outward ? i / 400 : (800 - i) / 400;
+    const width = (outward ? 1 : -1) * 0.4 * t * (1 - t);
+    points.push({x: origin.x + t*dx - width*dy, y: origin.y + t*dy + width*dx});
+   }
+  }
+  points.push({...origin});
+  return makePath('3Petal', points);
+ }
  // Use the same rose construction as 3Petal in the pentagon's own space.
  function fivePetal(corners) {
   const origin = corners.reduce((sum, p) => ({
@@ -85,6 +101,7 @@
  const triangle=makePath('Triangle',[{x:400,y:578},{x:670,y:578},{x:400,y:110},{x:130,y:578},{x:400,y:578}]);
  triangle.start=triangle.points[0];
  const paths={trace1:path,spiral1:makePath('1Spiral',singleSpiral,false),spiral3:makePath('3Spiral',triple),triangle};
+ path.cornerPetals = cornerPetals;
  path.fivePetal = fivePetal;
  path.paths=paths;
  if(typeof module==='object'&&module.exports)module.exports=path;else {root.automataPath=path;root.automataPaths=paths;}
