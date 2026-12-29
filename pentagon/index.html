@@ -263,7 +263,7 @@
   <script src="./pingpong.js"></script>
   <script src="./doppler.js?v=defaults25"></script>
   <script src="./stretch.js"></script>
-  <script src="./automata-path.js?v=cornerpetals"></script>
+  <script src="./automata-path.js?v=rosepetals"></script>
   <script>
 const mixToggle = document.getElementById('mix-toggle');
 let context, moduleReady, masterGain, morphNodes;
@@ -1144,7 +1144,10 @@ function createPlayer(panel, index) {
   document.addEventListener('visibilitychange', () => { lastTime = null; });
   function showLayer() {
     deeper = location.pathname.replace(/\/$/, '').endsWith('/pentagon');
-    if (deeper && !fiveOption.parentNode) selector.add(fiveOption, 1);
+    if (deeper && !fiveOption.parentNode) {
+      selector.add(fiveOption, 1);
+      selector.value = fiveOption.value;
+    }
     if (!deeper && fiveOption.parentNode) {
       fiveOption.remove();
       if (path === fivePetal) {
