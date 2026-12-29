@@ -143,3 +143,8 @@ input[type=range] { width: 100%; margin: 0; }
  .guide-matrix { padding:.5rem; } .guide-matrix table { font-size:.8rem; }
  .guide-matrix input[type=number], .guide-matrix td:nth-child(n+3) select { width:4.7em; }
 }
+
+.guide-matrix .matrix-current { min-width: 6.4ch; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width:949px) {
+  .guide-matrix { inset: auto .7rem .7rem auto; max-height: 48dvh; }
+}

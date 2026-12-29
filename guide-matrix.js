@@ -37,7 +37,7 @@ function makeGuideMatrix(panel, name, changed) {
   button.hidden = true;
   panel.querySelector('.transport').after(button);
   const popup = document.createElement('section');
-  popup.setAttribute('popover','auto');
+  popup.setAttribute('popover','manual');
   popup.className = 'guide-matrix';
   popup.id = 'matrix-' + panel.querySelector('.player-gain').id;
   popup.setAttribute('aria-label',name + ' guide matrix');
@@ -57,12 +57,39 @@ function makeGuideMatrix(panel, name, changed) {
   automatic.onchange = changed;
   gainLabel.append(automatic, ' Automatic corner gain (Gain mixing)');
   const table = document.createElement('table');
-  table.innerHTML = '<thead><tr><th>Parameter</th><th>Guide line</th><th>Opposite side</th><th>Corner</th></tr></thead>';
+  table.innerHTML = '<thead><tr><th>Parameter</th><th>Guide line</th><th>Opposite side</th><th>Corner</th><th>Current</th></tr></thead>';
   popup.append(head, gainLabel, table);
   const routes = new Set();
   const values = {};
   const dirty = new Set();
   let active = false;
+  let visible = false, lastPaint = -Infinity;
+  function paint(now) {
+    lastPaint = now;
+    for (const r of routes) {
+      const value = values[r.group][r.key];
+      if (value === undefined) continue;
+      const number = typeof r.unit === 'number' ? value / r.unit : value;
+      const index = r.choice?.choices.indexOf(value);
+      const text = r.choice?.labels ? r.choice.labels[index]
+        : String(Number(number.toFixed(r.precision))) + r.suffix;
+      if (r.cell.textContent !== text) r.cell.textContent = text;
+    }
+  }
+  popup.addEventListener('beforetoggle', event => {
+    visible = event.newState === 'open';
+    if (!visible) return;
+    for (const other of document.querySelectorAll('.guide-matrix:popover-open')) {
+      if (other !== popup) other.hidePopover();
+    }
+    paint(performance.now());
+  });
+  document.addEventListener('keydown', event => {
+    if (visible && event.key === 'Escape' && !event.defaultPrevented) {
+      popup.hidePopover();
+      button.focus({preventScroll:true});
+    }
+  });
   function endpoint(choice, low, high, value, label) {
     const field = document.createElement(choice ? 'select' : 'input');
     if (choice) choice.choices.forEach((v,i) => field.add(new Option(choice.labels?.[i] ?? String(v),String(i))));
@@ -79,7 +106,7 @@ function makeGuideMatrix(panel, name, changed) {
   for (const [group,[groupName,params]] of Object.entries(matrixGroups)) {
     const body = table.createTBody();
     const groupHeading = document.createElement('th');
-    groupHeading.colSpan = 4;
+    groupHeading.colSpan = 5;
     groupHeading.textContent = groupName;
     body.insertRow().append(groupHeading);
     values[group] = {};
@@ -99,6 +126,12 @@ function makeGuideMatrix(panel, name, changed) {
       const to = endpoint(choice,low,high,high,prefix+' at corner');
       row.insertCell().append(from);
       row.insertCell().append(to);
+      route.cell = row.insertCell();
+      route.cell.className = 'matrix-current';
+      route.cell.textContent = '—';
+      const symbol = label.match(/\(([^)]+)\)$/)?.[1];
+      route.suffix = !symbol ? '' : ['×','%'].includes(symbol) ? symbol : ' ' + symbol;
+      route.precision = symbol === '×' ? 4 : symbol === 'Hz' ? 0 : 1;
       const configure = () => {
         route.line = Number(source.value);
         for (const [field,prop] of [[from,'from'],[to,'to']]) {
@@ -108,6 +141,7 @@ function makeGuideMatrix(panel, name, changed) {
         }
         if (route.line < 0) {
           routes.delete(route);
+          route.cell.textContent = '—';
           route.position = undefined;
           delete values[group][key];
         } else routes.add(route);
@@ -141,6 +175,7 @@ function makeGuideMatrix(panel, name, changed) {
         dirty.add(r.group);
       }
     }
+    if (visible && (now-lastPaint >= 75 || !settling)) paint(now);
     for (const group of dirty) delete cached[group];
     return settling;
   }
