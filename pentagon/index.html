@@ -263,7 +263,7 @@
   <script src="./pingpong.js"></script>
   <script src="./doppler.js?v=defaults25"></script>
   <script src="./stretch.js"></script>
-  <script src="./automata-path.js"></script>
+  <script src="./automata-path.js?v=fivepetal"></script>
   <script>
 const mixToggle = document.getElementById('mix-toggle');
 let context, moduleReady, masterGain, morphNodes;
@@ -1040,6 +1040,8 @@ function createPlayer(panel, index) {
   const pathButton = document.getElementById('path-toggle');
   const speed = document.getElementById('path-speed');
   const duration = document.getElementById('path-duration');
+  const fivePetal = window.automataPath.fivePetal(pentagon);
+  const fiveOption = new Option('5Petal', 'petal5');
   let path = paths[selector.value];
   let direction = 'forward';
   let phase = 0;
@@ -1060,10 +1062,16 @@ function createPlayer(panel, index) {
     pathButton.setAttribute('aria-pressed', 'false');
   }
 
+  function moveAlongPath() {
+    const point = path.pointAt(fraction());
+    if (path === fivePetal) setDisplayPoint(point);
+    else setMix(point);
+  }
+
   function tick(now) {
     if (lastTime !== null) phase += (now - lastTime) / (Number(speed.value) * 1000);
     lastTime = now;
-    setMix(path.pointAt(fraction()));
+    moveAlongPath();
     frame = requestAnimationFrame(tick);
   }
 
@@ -1074,25 +1082,25 @@ function createPlayer(panel, index) {
     }
     phase = 0;
     lastTime = null;
-    setMix(path.pointAt(fraction()));
+    moveAlongPath();
     pathButton.textContent = 'Stop path';
     pathButton.setAttribute('aria-pressed', 'true');
     frame = requestAnimationFrame(tick);
   });
 
   function drawPath() {
-    const points = path.points.map(displayPoint).map((point, index) =>
+    const points = (path === fivePetal ? path.points : path.points.map(displayPoint)).map((point, index) =>
       (index ? 'L' : 'M') + point.x.toFixed(2) + ' ' + point.y.toFixed(2)
     );
     trace.setAttribute('d', points.join(' ') + (path.closed ? 'Z' : ''));
   }
 
   function changePath(movePoint) {
-    path = paths[selector.value];
+    path = selector.value === fiveOption.value ? fivePetal : paths[selector.value];
     phase = 0;
     lastTime = null;
     drawPath();
-    if (movePoint) setMix(path.pointAt(fraction()));
+    if (movePoint) moveAlongPath();
   }
   selector.addEventListener('change', () => {
     changePath(true);
@@ -1129,6 +1137,14 @@ function createPlayer(panel, index) {
   document.addEventListener('visibilitychange', () => { lastTime = null; });
   function showLayer() {
     deeper = location.pathname.replace(/\/$/, '').endsWith('/pentagon');
+    if (deeper && !fiveOption.parentNode) selector.add(fiveOption, 1);
+    if (!deeper && fiveOption.parentNode) {
+      fiveOption.remove();
+      if (path === fivePetal) {
+        selector.value = 'trace1';
+        changePath(false);
+      }
+    }
     const outline = deeper ? pentagon : vertices;
     pad.querySelector('.plane').setAttribute('points', outline.map(p => p.x + ',' + p.y).join(' '));
     pad.querySelector('.mix-hit-area').setAttribute('points', deeper ? '400,96 140,285 239,591 561,591 660,285' : '400,90 113,588 687,588');
