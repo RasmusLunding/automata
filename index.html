@@ -3,8 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <base href="/automata/">
   <title>Automata</title>
-  <link rel="stylesheet" href="./layout.css?v=dusty-lettering">
+  <link rel="stylesheet" href="./layout.css?v=layers">
+  <link rel="stylesheet" href="pentagon/pad.css">
 </head>
 <body>
   <main>
@@ -63,6 +65,9 @@
     </section>
     <section class="players" aria-label="Triangle and players">
 <svg class="mix-pad" id="mix-pad" viewBox="90 88 620 510" tabindex="0" role="group" aria-label="Triangle mixer. Use the arrow keys to move the mix point or Home to centre it.">
+          <defs><radialGradient id="burnt-orange" cx="42%" cy="38%" r="75%">
+            <stop stop-color="#743007"/><stop offset="58%" stop-color="#612404"/><stop offset="88%" stop-color="#4e1d04"/><stop offset="100%" stop-color="#3c1704"/>
+          </radialGradient></defs>
           <polygon class="mix-hit-area" points="400,90 113,588 687,588" aria-hidden="true"/>
           <polygon class="plane" points="400,110 130,578 670,578"/>
           <path class="guide" d="M400 110L400 578 M130 578L535 344 M670 578L265 344"/>
@@ -143,7 +148,7 @@
         </div><p role="status"></p>
       </fieldset>
     </section>
-    <button class="go-deeper" type="button" disabled>Go deeper</button>
+    <button class="go-deeper" type="button">Go deeper</button>
     <aside id="inspector" aria-label="Player settings"></aside>
     <template id="settings-box">
       <section hidden><header><h2></h2><button type="button">Close</button></header></section>
@@ -884,12 +889,18 @@ function createPlayer(panel, index) {
   const dot = document.getElementById('mix-dot');
   let mixPoint = vertices[0];
   let gains = [1, 0, 0];
-  function constrain(point) {
-    if (window.automataPath.weights(point).every(weight => weight >= 0)) return point;
+  const pentagon = [{x:400,y:110},{x:154,y:289},{x:248,y:578},{x:552,y:578},{x:646,y:289}];
+  const layerButton = document.querySelector('.go-deeper');
+  let deeper = false;
+  function constrain(point, boundary = vertices) {
+    if (boundary.every((a, i) => {
+      const b = boundary[(i + 1) % boundary.length];
+      return (b.x-a.x)*(point.y-a.y) - (b.y-a.y)*(point.x-a.x) <= 0.00001;
+    })) return point;
     let closest = centre;
     let minDistance = Infinity;
-    vertices.forEach((a, index) => {
-      const b = vertices[(index + 1) % vertices.length];
+    boundary.forEach((a, index) => {
+      const b = boundary[(index + 1) % boundary.length];
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const projection = ((point.x - a.x) * dx + (point.y - a.y) * dy) / (dx * dx + dy * dy);
@@ -904,10 +915,21 @@ function createPlayer(panel, index) {
     return closest;
   }
 
-  function setMix(point) {
+  // The three original sound anchors occupy the top and two lower corners.
+  const horizontalScale = (400 - pentagon[2].x) / (400 - vertices[1].x);
+  function displayPoint(point) {
+    return deeper ? {x:400 + (point.x - 400) * horizontalScale, y:point.y} : point;
+  }
+  function setDisplayPoint(point) {
+    const position = constrain(point, deeper ? pentagon : vertices);
+    const logical = deeper ? {x:400 + (position.x - 400) / horizontalScale, y:position.y} : position;
+    setMix(logical, position);
+  }
+  function setMix(point, position) {
     mixPoint = constrain(point);
-    dot.setAttribute('cx', mixPoint.x);
-    dot.setAttribute('cy', mixPoint.y);
+    position = position || displayPoint(mixPoint);
+    dot.setAttribute('cx', position.x);
+    dot.setAttribute('cy', position.y);
     gains = window.automataPath.weights(mixPoint).map(value => Math.max(0, Math.min(value, 1)));
     updateMixRouting();
   }
@@ -964,7 +986,7 @@ function createPlayer(panel, index) {
   let dragPointer = null;
   function moveFromPointer(event) {
     const matrix = pad.getScreenCTM();
-    if (matrix) setMix(new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse()));
+    if (matrix) setDisplayPoint(new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse()));
   }
   pad.addEventListener('pointerdown', event => {
     if (dragPointer !== null || event.button !== 0) return;
@@ -988,7 +1010,8 @@ function createPlayer(panel, index) {
     if (!offset && event.key !== 'Home') return;
     event.preventDefault();
     stopPath();
-    setMix(offset ? { x: mixPoint.x + offset[0], y: mixPoint.y + offset[1] } : centre);
+    if (offset) setDisplayPoint({x:dot.cx.baseVal.value + offset[0], y:dot.cy.baseVal.value + offset[1]});
+    else setMix(centre);
   });
   document.getElementById('centre-mix').addEventListener('click', () => {
     stopPath();
@@ -1088,8 +1111,32 @@ function createPlayer(panel, index) {
   });
   showDuration();
   document.addEventListener('visibilitychange', () => { lastTime = null; });
+  function showLayer() {
+    deeper = location.pathname.replace(/\/$/, '').endsWith('/pentagon');
+    const outline = deeper ? pentagon : vertices;
+    pad.querySelector('.plane').setAttribute('points', outline.map(p => p.x + ',' + p.y).join(' '));
+    pad.querySelector('.mix-hit-area').setAttribute('points', deeper ? '400,96 140,285 239,591 561,591 660,285' : '400,90 113,588 687,588');
+    for (const shape of [trace, pad.querySelector('.guide')]) {
+      if (deeper) shape.setAttribute('transform', 'translate(400 0) scale(' + horizontalScale + ' 1) translate(-400 0)');
+      else shape.removeAttribute('transform');
+    }
+    pad.classList.toggle('pentagon', deeper);
+    pad.querySelector('.plane').style.fill = deeper ? 'url("' + location.href.split('#')[0] + '#burnt-orange")' : '';
+    const name = deeper ? 'Pentagon' : 'Triangle';
+    pad.setAttribute('aria-label', name + ' mixer. Use the arrow keys to move the mix point or Home to centre it.');
+    pad.parentElement.setAttribute('aria-label', name + ' and players');
+    document.title = deeper ? 'Automata · Pentagon' : 'Automata';
+    layerButton.textContent = deeper ? 'Go back' : 'Go deeper';
+    setMix(mixPoint);
+  }
+  layerButton.onclick = () => {
+    history.pushState(null, '', new URL(deeper ? './' : 'pentagon/', document.baseURI));
+    showLayer();
+  };
+  window.addEventListener('popstate', showLayer);
   drawPath();
-  setMix(centre);
+  mixPoint = centre;
+  showLayer();
   </script>
 </body>
 </html>

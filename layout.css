@@ -95,7 +95,7 @@ input[type=range] { width: 100%; margin: 0; }
 #record-toggle.recording { color: #ff9a9a; border-color: currentColor; }
 @media (max-width: 949px) { .recorder { align-self: start; } }
 
-.go-deeper:disabled {
+.go-deeper {
   width: clamp(6rem, 8vw, 9rem);
   aspect-ratio: 1;
   border-radius: 50%;
@@ -107,11 +107,11 @@ input[type=range] { width: 100%; margin: 0; }
   font-size: 1.15rem;
   font-weight: 650;
   opacity: 1;
-  cursor: default;
+  cursor: pointer;
   align-self: flex-end;
 }
 @media (min-width: 950px) {
-  .go-deeper:disabled {
+  .go-deeper {
     grid-area: pad;
     place-self: center end;
     position: relative;
