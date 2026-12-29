@@ -102,7 +102,8 @@ input[type=range] { width: 100%; margin: 0; }
   border: 0;
   background: radial-gradient(circle at 42% 38%, #743007 0%, #612404 58%, #4e1d04 88%, #3c1704 100%);
   box-shadow: 0 0 6px 3px rgb(93 36 6 / 65%), 0 4px 16px 5px rgb(77 30 5 / 48%);
-  color: white;
+  color: #c4b5a8;
+  text-shadow: 0 0 1.4px rgb(196 181 168 / 60%);
   font-size: 1.15rem;
   font-weight: 650;
   opacity: 1;
