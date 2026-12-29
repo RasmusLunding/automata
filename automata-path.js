@@ -27,17 +27,20 @@
   }
   return{name,centre,points,length,pointAt,weights,closed};
  }
- // Each half-petal is a quadratic arc whose endpoints are the centre and
- // the actual sound vertex. Separate shoulders give the loop its width.
+ // Rotate the original r = cos(3θ) lobe onto each sound-corner axis.
  function cornerPetals(origin, tips) {
   const points = [];
   for (const tip of tips) {
    const dx = tip.x - origin.x, dy = tip.y - origin.y;
    for (let i = 0; i < 800; i++) {
-    const outward = i <= 400;
-    const t = outward ? i / 400 : (800 - i) / 400;
-    const width = (outward ? 1 : -1) * 0.4 * t * (1 - t);
-    points.push({x: origin.x + t*dx - width*dy, y: origin.y + t*dy + width*dx});
+    if (i === 0) {
+     points.push({...origin});
+     continue;
+    }
+    const theta = (i / 800 - 0.5) * Math.PI / 3;
+    const radius = 0.96 * Math.cos(3 * theta);
+    const along = radius * Math.cos(theta), across = radius * Math.sin(theta);
+    points.push({x: origin.x + along*dx - across*dy, y: origin.y + along*dy + across*dx});
    }
   }
   points.push({...origin});
