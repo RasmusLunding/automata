@@ -263,7 +263,7 @@
   <script src="./pingpong.js"></script>
   <script src="./doppler.js?v=defaults25"></script>
   <script src="./stretch.js"></script>
-  <script src="./automata-path.js?v=fivepetal"></script>
+  <script src="./automata-path.js?v=cornerpetals"></script>
   <script>
 const mixToggle = document.getElementById('mix-toggle');
 let context, moduleReady, masterGain, morphNodes;
@@ -1041,6 +1041,13 @@ function createPlayer(panel, index) {
   const speed = document.getElementById('path-speed');
   const duration = document.getElementById('path-duration');
   const fivePetal = window.automataPath.fivePetal(pentagon);
+  const threePetal = window.automataPath.cornerPetals(
+    {x: centre.x, y: pentagonCentreY}, [pentagon[0], pentagon[2], pentagon[3]]
+  );
+  function selectedPath() {
+    if (deeper && selector.value === 'trace1') return threePetal;
+    return selector.value === 'petal5' ? fivePetal : paths[selector.value];
+  }
   const fiveOption = new Option('5Petal', 'petal5');
   let path = paths[selector.value];
   let direction = 'forward';
@@ -1064,7 +1071,7 @@ function createPlayer(panel, index) {
 
   function moveAlongPath() {
     const point = path.pointAt(fraction());
-    if (path === fivePetal) setDisplayPoint(point);
+    if (path === threePetal || path === fivePetal) setDisplayPoint(point);
     else setMix(point);
   }
 
@@ -1089,14 +1096,14 @@ function createPlayer(panel, index) {
   });
 
   function drawPath() {
-    const points = (path === fivePetal ? path.points : path.points.map(displayPoint)).map((point, index) =>
+    const points = ((path === threePetal || path === fivePetal) ? path.points : path.points.map(displayPoint)).map((point, index) =>
       (index ? 'L' : 'M') + point.x.toFixed(2) + ' ' + point.y.toFixed(2)
     );
     trace.setAttribute('d', points.join(' ') + (path.closed ? 'Z' : ''));
   }
 
   function changePath(movePoint) {
-    path = selector.value === fiveOption.value ? fivePetal : paths[selector.value];
+    path = selectedPath();
     phase = 0;
     lastTime = null;
     drawPath();
@@ -1148,12 +1155,13 @@ function createPlayer(panel, index) {
     const outline = deeper ? pentagon : vertices;
     pad.querySelector('.plane').setAttribute('points', outline.map(p => p.x + ',' + p.y).join(' '));
     pad.querySelector('.mix-hit-area').setAttribute('points', deeper ? '400,96 140,285 239,591 561,591 660,285' : '400,90 113,588 687,588');
-    const guides = vertices.map((start, index) => {
-      const a = vertices[(index + 1) % 3], b = vertices[(index + 2) % 3];
-      const from = displayPoint(start);
-      const to = displayPoint({x:(a.x + b.x)/2, y:(a.y + b.y)/2});
-      return 'M' + from.x + ' ' + from.y + 'L' + to.x + ' ' + to.y;
+    const opposite = Math.floor(outline.length / 2);
+    const guides = outline.map((start, index) => {
+      const a = outline[(index + opposite) % outline.length];
+      const b = outline[(index + opposite + 1) % outline.length];
+      return 'M' + start.x + ' ' + start.y + 'L' + (a.x+b.x)/2 + ' ' + (a.y+b.y)/2;
     });
+    path = selectedPath();
     pad.querySelector('.guide').setAttribute('d', guides.join(' '));
     drawPath();
     pad.classList.toggle('pentagon', deeper);
