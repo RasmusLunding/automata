@@ -68,7 +68,7 @@ function bindFeedbackDelayControls(player, controls, index) {
 
 function prepareFeedbackDelay(player, input, destinations) {
   player.feedbackDelay = { input, destinations, path: null };
-  if (player.feedbackSettings.enabled) updateFeedbackDelay(player);
+  if ((player.settings?.('feedback') ?? player.feedbackSettings).enabled) updateFeedbackDelay(player);
 }
 
 function makeFeedbackPath(effect, seconds) {
@@ -145,7 +145,7 @@ function releaseFeedbackDelay(player) {
 
 function updateFeedbackDelay(player) {
   const effect = player.feedbackDelay;
-  const settings = player.feedbackSettings;
+  const settings = player.settings?.('feedback') ?? player.feedbackSettings;
   const time = context.currentTime;
   if (!settings.enabled) {
     const path = effect.path;
@@ -163,10 +163,12 @@ function updateFeedbackDelay(player) {
   path.timer = null;
   path.dry.gain.setTargetAtTime(1 - settings.wet, time, 0.015);
   if (path.seconds !== settings.seconds) {
-    const switchAt = scheduleQuietSwitch(path, path.gate.gain, time);
+    const automation = player.matrixDelayTime?.();
+    const switchAt = automation ? time : scheduleQuietSwitch(path, path.gate.gain, time);
     for (const { delay } of path.channels) {
       delay.delayTime.cancelScheduledValues(switchAt);
-      delay.delayTime.setValueAtTime(settings.seconds, switchAt);
+      if (automation) delay.delayTime.setTargetAtTime(settings.seconds, time, .02);
+      else delay.delayTime.setValueAtTime(settings.seconds, switchAt);
     }
     path.seconds = settings.seconds;
   }

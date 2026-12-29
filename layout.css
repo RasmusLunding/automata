@@ -127,3 +127,19 @@ input[type=range] { width: 100%; margin: 0; }
   0%, 100% { filter: brightness(1); }
   50% { filter: brightness(1.14); }
 }
+
+.guide-matrix {
+  position: fixed; inset: .7rem .7rem auto auto; margin: 0;
+  width: min(36rem, calc(100vw - 1.4rem)); max-height: 85dvh;
+  overflow: auto; padding: 1rem; border: 1px solid #845139;
+  border-radius: .55rem; background: #171412; color: #eee;
+}
+.guide-matrix header { display:flex; align-items:center; justify-content:space-between; margin-bottom:.65rem; }
+.guide-matrix table { width:100%; margin-top:.7rem; border-collapse:collapse; font-size:.9rem; }
+.guide-matrix th, .guide-matrix td { text-align:left; padding:.2rem; }
+.guide-matrix tbody th { color:#e4b492; border-top:1px solid #504239; padding-top:.6rem; }
+.guide-matrix input[type=number], .guide-matrix td:nth-child(n+3) select { width:6em; max-width:100%; }
+@media (max-width:520px) {
+ .guide-matrix { padding:.5rem; } .guide-matrix table { font-size:.8rem; }
+ .guide-matrix input[type=number], .guide-matrix td:nth-child(n+3) select { width:4.7em; }
+}

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <base href="/automata/">
   <title>Automata</title>
-  <link rel="stylesheet" href="./layout.css?v=layers">
+  <link rel="stylesheet" href="./layout.css?v=guidematrix">
   <link rel="stylesheet" href="pentagon/pad.css">
 </head>
 <body>
@@ -258,12 +258,13 @@
     </div>
     </template>
   </main>
+  <script src="./guide-matrix.js"></script>
   <script src="./recorder.js?v=pcm24"></script>
-  <script src="./reverb.js"></script>
-  <script src="./pingpong.js"></script>
-  <script src="./doppler.js?v=defaults25"></script>
+  <script src="./reverb.js?v=guidematrix"></script>
+  <script src="./pingpong.js?v=guidematrix"></script>
+  <script src="./doppler.js?v=guidematrix"></script>
   <script src="./stretch.js"></script>
-  <script src="./automata-path.js?v=pentagonspirals"></script>
+  <script src="./automata-path.js?v=roundspiral"></script>
   <script>
 const mixToggle = document.getElementById('mix-toggle');
 let context, moduleReady, masterGain, morphNodes;
@@ -449,14 +450,15 @@ function syncPerformanceMonitor() {
     updateControls();
   }
 
-  function lowpassCutoff({ minHz, maxHz }, weight, sampleRate) {
+  function lowpassCutoff({ minHz, maxHz, cutoff }, weight, sampleRate) {
+    if (cutoff !== undefined) return Math.min(cutoff, sampleRate/2);
     const max = Math.min(maxHz, sampleRate / 2);
     const min = Math.min(minHz, max);
     return min * (max / min) ** weight;
   }
 
   function connectLowpass(player, input, weight) {
-    const settings = player.lowpassSettings;
+    const settings = player.settings('lowpass');
     const dry = context.createGain();
     const mix = context.createGain();
     const activeSlope = settings.enabled ? settings.slope : null;
@@ -527,7 +529,7 @@ function syncPerformanceMonitor() {
 
   function updateLowpass(player, weight, time) {
     const effect = player.lowpass;
-    const settings = player.lowpassSettings;
+    const settings = player.settings('lowpass');
     const cutoff = lowpassCutoff(settings, weight, context.sampleRate);
     if (cutoff !== effect.cutoff) {
       for (const path of effect.paths.values()) {
@@ -590,6 +592,9 @@ function createPlayer(panel, index) {
   const loop = panel.querySelector('input[type=checkbox]');
   const statusLine = panel.querySelector('[role=status]');
   const effectPlayer = {name: 'Sound ' + (index + 1), get buffer() { return buffer; }};
+  const matrix = makeGuideMatrix(panel, effectPlayer.name, updateMixRouting);
+  effectPlayer.matrixDelayTime = () => matrix.assigned('feedback','seconds');
+  effectPlayer.settings = group => matrix.settings(group, effectPlayer[group + 'Settings']);
   panel.append(document.getElementById('effects-template').content.cloneNode(true));
   bindDopplerControls(effectPlayer, panel, index);
   bindFeedbackDelayControls(effectPlayer, panel, index);
@@ -598,7 +603,7 @@ function createPlayer(panel, index) {
   let reader, branch;
   const gainSlider = panel.querySelector('.player-gain');
   const gainField = panel.querySelector('.gain-value');
-  const gainLevel = () => 10 ** (Number(gainSlider.value) / 20);
+  const gainLevel = () => 10 ** (matrix.source('gain', Number(gainSlider.value)) / 20);
 
   function updateGain() {
     const db = Number(gainSlider.value);
@@ -626,8 +631,10 @@ function createPlayer(panel, index) {
     return n === 0 ? 0 : Math.sign(n) * 10 ** ((Math.abs(n) - 51) / 50);
   }
 
-  const playbackRate = () => pitchEnabled.checked ? speed() : 1;
-  const usesSignalsmith = () => pitchEnabled.checked && mode.value === 'signalsmith';
+  const pitchOn = () => matrix.source('enable', pitchEnabled.checked);
+  const looping = () => matrix.source('loop', loop.checked);
+  const playbackRate = () => pitchOn() ? matrix.source('rate', speed()) : 1;
+  const usesSignalsmith = () => pitchOn() && matrix.source('fft', mode.value === 'signalsmith');
 
   function applyStretch() {
     if (!playing || !stretch || !branch) return;
@@ -635,7 +642,7 @@ function createPlayer(panel, index) {
     const enabled = usesSignalsmith();
     if (enabled) {
       const position = advanceTransport(transport, now, buffer.duration);
-      scheduleSignalsmith(stretch, {...transport, position, time: now}, buffer.duration, Number(pitchSlider.value));
+      scheduleSignalsmith(stretch, {...transport, position, time: now}, buffer.duration, 12 * Math.log2(matrix.source('pitch', 2 ** (Number(pitchSlider.value)/12))));
     } else {
       stopSignalsmith(stretch, now + 0.06);
     }
@@ -677,9 +684,9 @@ function createPlayer(panel, index) {
       const time = context.currentTime;
       let position = advanceTransport(transport, time, buffer.duration);
       if (transport.fresh && rate < 0) position = buffer.duration;
-      transport = {time, position, rate, loop: loop.checked, fresh: transport.fresh && rate === 0};
+      transport = {time, position, rate, loop: looping(), fresh: transport.fresh && rate === 0};
     }
-    reader?.port.postMessage({type: 'settings', rate, preserve: false, loop: loop.checked});
+    reader?.port.postMessage({type: 'settings', rate, preserve: false, loop: looping()});
     syncSource();
   }
   pitchEnabled.onchange = mode.onchange = loop.onchange = settings;
@@ -858,7 +865,7 @@ function createPlayer(panel, index) {
     const startedRun = ++run;
     const rate = playbackRate();
     transport = {time: context.currentTime, position: rate < 0 ? buffer.duration : 0,
-      rate, loop: loop.checked, fresh: rate === 0};
+      rate, loop: looping(), fresh: rate === 0};
     reader.port.postMessage({type: 'start', run: startedRun});
 
     function reportAudioFailure() {
@@ -876,12 +883,27 @@ function createPlayer(panel, index) {
     syncSource();
   }
   play.onclick = () => playing ? stopPlayback() : startPlayback();
+  let lastSource = [], lastLevel;
+  function applyMatrix(lines, now) {
+    const settling = matrix.apply(lines, now);
+    if (matrix.dirty.has('source')) {
+      const state = [playbackRate(), usesSignalsmith(), looping(), matrix.source('pitch', 2 ** (Number(pitchSlider.value)/12))];
+      if (state.some((v,i) => v !== lastSource[i])) settings();
+      lastSource = state;
+      const level = gainLevel();
+      if (branch && level !== lastLevel) branch.playerGain.gain.setTargetAtTime(level, context.currentTime, .02);
+      lastLevel = level;
+    }
+    if (matrix.dirty.has('feedback') && effectPlayer.feedbackDelay) updateFeedbackDelay(effectPlayer);
+    matrix.dirty.clear();
+    return settling;
+  }
   function moveEffects(weight, time) {
     if (effectPlayer.reverb) updateReverb(effectPlayer, weight, time);
     if (effectPlayer.doppler) updateDoppler(effectPlayer, weight, time);
     if (effectPlayer.lowpass) updateLowpass(effectPlayer, weight, time);
   }
-  return {moveEffects, ready: () => Boolean(reader), active: () => playing, start: startPlayback, stop: stopPlayback};
+  return {matrix, applyMatrix, moveEffects, ready: () => Boolean(reader), active: () => playing, start: startPlayback, stop: stopPlayback};
 }
   const centre = { x: 400, y: 422 };
   const vertices = [{ x: 400, y: 110 }, { x: 130, y: 578 }, { x: 670, y: 578 }];
@@ -941,9 +963,20 @@ function createPlayer(panel, index) {
     const logical = deeper ? projectPoint(position, 1 / topBias, 1 / horizontalScale) : position;
     setMix(logical, position);
   }
+  const guideAxes = pentagon.map((tip,i) => {
+    const a = pentagon[(i+2)%5], b = pentagon[(i+3)%5];
+    const x = (a.x+b.x)/2, y = (a.y+b.y)/2;
+    const dx = tip.x-x, dy = tip.y-y;
+    return {x,y,dx,dy,lengthSquared:dx*dx+dy*dy};
+  });
+  const lastCornerLevels = [];
+  let matrixFrame = null;
+  let guideValues = [];
   function setMix(point, position) {
     mixPoint = constrain(point);
     position = position || displayPoint(mixPoint);
+    if (deeper) guideValues = guideAxes.map(a => Math.max(0,Math.min(1,
+      ((position.x-a.x)*a.dx + (position.y-a.y)*a.dy) / a.lengthSquared)));
     dot.setAttribute('cx', position.x);
     dot.setAttribute('cy', position.y);
     gains = window.automataPath.weights(mixPoint).map(value => Math.max(0, Math.min(value, 1)));
@@ -966,10 +999,22 @@ function createPlayer(panel, index) {
   }
 
   function updateMixRouting() {
+    const now = performance.now();
+    let settling = false;
+    for (const player of players) {
+      if (player.applyMatrix(guideValues, now)) settling = true;
+    }
+    if (settling && deeper && matrixFrame === null) {
+      matrixFrame = requestAnimationFrame(() => { matrixFrame = null; updateMixRouting(); });
+    }
     if (!context) return;
     const time = context.currentTime;
     players.forEach((player, index) => player.moveEffects(gains[index], time));
-    triangleGains.forEach((node, index) => node.gain.setTargetAtTime(gains[index], time, 0.015));
+    triangleGains.forEach((node, index) => {
+      const level = players[index].matrix.automatic ? gains[index] : 1;
+      if (level !== lastCornerLevels[index]) node.gain.setTargetAtTime(level,time,.02);
+      lastCornerLevels[index] = level;
+    });
     if (!morphNodes || mixMode.value !== 'morph') return;
     const balances = getPairBalances(gains);
     morphNodes.forEach((node, index) => {
@@ -1157,6 +1202,7 @@ function createPlayer(panel, index) {
         changePath(false);
       }
     }
+    for (const player of players) player.matrix.layer(deeper);
     const outline = deeper ? pentagon : vertices;
     pad.querySelector('.plane').setAttribute('points', outline.map(p => p.x + ',' + p.y).join(' '));
     pad.querySelector('.mix-hit-area').setAttribute('points', deeper ? '400,96 140,285 239,591 561,591 660,285' : '400,90 113,588 687,588');

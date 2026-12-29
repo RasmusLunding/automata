@@ -52,7 +52,8 @@ function bindDopplerControls(player, controls, index) {
   updateControls();
 }
 
-function dopplerDelayAt({ minSeconds, maxSeconds }, weight) {
+function dopplerDelayAt({ minSeconds, maxSeconds, delay }, weight) {
+  if (delay !== undefined) return delay;
   return minSeconds + (maxSeconds - minSeconds) * (1 - weight);
 }
 
@@ -61,7 +62,7 @@ function connectDoppler(player, weight) {
   const delay = context.createDelay(1);
   const wet = context.createGain();
   const mix = context.createGain();
-  const settings = player.dopplerSettings;
+  const settings = player.settings?.('doppler') ?? player.dopplerSettings;
   const wetAmount = settings.enabled ? settings.wet : 0;
   const seconds = dopplerDelayAt(settings, weight);
   const movingSeconds = seconds * Math.min(settings.pitchScale, 1);
@@ -192,7 +193,7 @@ function updateBoostedDoppler(player, seconds, time) {
   const change = seconds - boost.seconds;
   if (!change) return;
   boost.seconds = seconds;
-  const movement = change * player.dopplerSettings.pitchScale;
+  const movement = change * (player.settings?.('doppler') ?? player.dopplerSettings).pitchScale;
   const duration = Math.max(0.033, Math.abs(movement) / 0.9);
   for (const head of boost.heads) {
     moveDopplerHead(head, Math.max(0, Math.min(2, head.target + movement)), time, duration);
@@ -212,7 +213,7 @@ function updateBoostedDoppler(player, seconds, time) {
 
 function updateDoppler(player, weight, time) {
   const effect = player.doppler;
-  const settings = player.dopplerSettings;
+  const settings = player.settings?.('doppler') ?? player.dopplerSettings;
   const wetAmount = settings.enabled ? settings.wet : 0;
   if (wetAmount !== effect.wetAmount) {
     effect.dry.gain.setTargetAtTime(1 - wetAmount, time, 0.012);

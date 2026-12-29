@@ -1,0 +1,167 @@
+// Fields are specified in the units shown in the matrix. Choice targets use
+// their index on the line, then resolve to the original DSP setting.
+const matrixToggle = {choices: [false, true], labels: ['Off', 'On']};
+const matrixGroups = {
+  source: ['Player', [
+    ['gain', 'Input gain (dB)', -24, 12], ['loop', 'Loop', matrixToggle],
+    ['enable', 'Pitch/Stretch', matrixToggle],
+    ['fft', 'Pitch/Stretch mode', {choices:[false,true], labels:['Signalsmith off','Signalsmith FFT']}],
+    ['rate', 'Tape speed (×)', -10, 10], ['pitch', 'Signalsmith pitch (×)', 0.0625,16,'log']
+  ]],
+  lowpass: ['Lowpass', [
+    ['enabled','Enable',matrixToggle], ['cutoff','Cutoff (Hz)',20,20000,'log'],
+    ['minHz','Min cutoff (Hz)',20,20000,'log'], ['maxHz','Max cutoff (Hz)',200,20000,'log'],
+    ['slope','Slope (dB/oct)',{choices:[6,12,24,48]}]
+  ]],
+  doppler: ['Doppler delay', [
+    ['enabled','Enable',matrixToggle], ['delay','Delay time (ms)',0,1000,0.001],
+    ['minSeconds','Min delay (ms)',0,100,0.001], ['maxSeconds','Max delay (ms)',0,1000,0.001],
+    ['pitchScale','Pitch bend (%)',0,200,0.01], ['wet','Wet mix (%)',0,100,0.01]
+  ]],
+  feedback: ['PingPong Delay', [
+    ['enabled','Enable',matrixToggle], ['seconds','Delay time (ms)',10,2000,0.001],
+    ['amount','Feedback (%)',0,90,0.01], ['cutoff','Lowpass cutoff (Hz)',100,20000,'log'],
+    ['wet','Wet mix (%)',0,100,0.01], ['pingPong','Ping-pong',matrixToggle]
+  ]],
+  reverb: ['Reverb', [
+    ['enabled','Enable',matrixToggle], ['wet','Wet mix (%)',0,100,0.01],
+    ['duration','Room (s)',{choices:[0.6,1.2,2.4]}], ['preDelay','Pre-delay (ms)',0,150,0.001],
+    ['damping','Damping (%)',0,100,0.01], ['maxWet','Max wet (%)',0,100,0.01]
+  ]]
+};
+function makeGuideMatrix(panel, name, changed) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'Matrix';
+  button.setAttribute('aria-label', name + ' matrix');
+  button.hidden = true;
+  panel.querySelector('.transport').after(button);
+  const popup = document.createElement('section');
+  popup.setAttribute('popover','auto');
+  popup.className = 'guide-matrix';
+  popup.id = 'matrix-' + panel.querySelector('.player-gain').id;
+  popup.setAttribute('aria-label',name + ' guide matrix');
+  button.setAttribute('popovertarget', popup.id);
+  document.body.append(popup);
+  const head = document.createElement('header');
+  const title = document.createElement('h2');
+  title.textContent = name + ' · Guide matrix';
+  const close = document.createElement('button');
+  close.textContent = 'Close';
+  close.onclick = () => popup.hidePopover();
+  head.append(title, close);
+  const gainLabel = document.createElement('label');
+  const automatic = document.createElement('input');
+  automatic.type = 'checkbox';
+  automatic.checked = true;
+  automatic.onchange = changed;
+  gainLabel.append(automatic, ' Automatic corner gain (Gain mixing)');
+  const table = document.createElement('table');
+  table.innerHTML = '<thead><tr><th>Parameter</th><th>Guide line</th><th>Opposite side</th><th>Corner</th></tr></thead>';
+  popup.append(head, gainLabel, table);
+  const routes = new Set();
+  const values = {};
+  const dirty = new Set();
+  let active = false;
+  function endpoint(choice, low, high, value, label) {
+    const field = document.createElement(choice ? 'select' : 'input');
+    if (choice) choice.choices.forEach((v,i) => field.add(new Option(choice.labels?.[i] ?? String(v),String(i))));
+    else {
+      field.type = 'number';
+      field.step = 'any';
+      field.min = low;
+      field.max = high;
+    }
+    field.value = value;
+    field.setAttribute('aria-label',label);
+    return field;
+  }
+  for (const [group,[groupName,params]] of Object.entries(matrixGroups)) {
+    const body = table.createTBody();
+    const groupHeading = document.createElement('th');
+    groupHeading.colSpan = 4;
+    groupHeading.textContent = groupName;
+    body.insertRow().append(groupHeading);
+    values[group] = {};
+    for (const [key,label,domain,max,unit] of params) {
+      const row = body.insertRow();
+      row.insertCell().textContent = label;
+      const source = document.createElement('select');
+      const prefix = name + ' ' + groupName + ' ' + label;
+      source.setAttribute('aria-label',prefix + ' guide');
+      for (const [i,text] of ['Unassigned','Top','Upper right','Lower right','Lower left','Upper left'].entries())
+        source.add(new Option(text,String(i-1)));
+      row.insertCell().append(source);
+      const choice = typeof domain === 'object' ? domain : null;
+      const low = choice ? 0 : domain, high = choice ? choice.choices.length-1 : max;
+      const route = {group,key,choice,unit,line:-1,from:low,to:high};
+      const from = endpoint(choice,low,high,low,prefix+' at opposite side');
+      const to = endpoint(choice,low,high,high,prefix+' at corner');
+      row.insertCell().append(from);
+      row.insertCell().append(to);
+      const configure = () => {
+        route.line = Number(source.value);
+        for (const [field,prop] of [[from,'from'],[to,'to']]) {
+          if (field.value !== '' && field.validity.valid) route[prop] = Number(field.value);
+          field.value = route[prop];
+          field.disabled = route.line < 0;
+        }
+        if (route.line < 0) {
+          routes.delete(route);
+          route.position = undefined;
+          delete values[group][key];
+        } else routes.add(route);
+        dirty.add(group);
+        changed();
+      };
+      from.disabled = to.disabled = true;
+      from.onchange = to.onchange = source.onchange = configure;
+    }
+  }
+  let lastTime;
+  const cached = {};
+  function apply(lines, now) {
+    const elapsed = lastTime === undefined ? 20 : Math.max(0, now - lastTime);
+    lastTime = now;
+    const alpha = -Math.expm1(-elapsed / 20);
+    let settling = false;
+    for (const r of active ? routes : []) {
+      const t = lines[r.line];
+      // Filter the normalized position before mapping it into Hz, dB or a factor.
+      if (r.position === undefined) r.position = t;
+      else r.position += alpha*(r.target-r.position);
+      r.target = t;
+      if (Math.abs(t-r.position) <= 0.00005) r.position = t;
+      else settling = true;
+      const linear = r.from + r.position*(r.to-r.from);
+      const v = r.choice ? r.choice.choices[Math.round(linear)]
+        : r.unit === 'log' ? r.from*(r.to/r.from)**r.position : linear*(r.unit || 1);
+      if (values[r.group][r.key] !== v) {
+        values[r.group][r.key] = v;
+        dirty.add(r.group);
+      }
+    }
+    for (const group of dirty) delete cached[group];
+    return settling;
+  }
+  return {
+    apply, dirty,
+    get automatic() {return !active || automatic.checked;},
+    assigned(group,key) {return active && values[group][key] !== undefined;},
+    source(key, manual) {return active ? values.source[key] ?? manual : manual;},
+    settings(group, manual) {
+      if (!active || !routes.size) return manual;
+      if (cached[group]?.manual !== manual) {
+        cached[group] = {manual, effective: {...manual,...values[group]}};
+      }
+      return cached[group].effective;
+    },
+    layer(on) {
+      if (on === active) return;
+      active = on;
+      button.hidden = !on;
+      if (!on) popup.hidePopover();
+      for (const r of routes) dirty.add(r.group);
+    }
+  };
+}

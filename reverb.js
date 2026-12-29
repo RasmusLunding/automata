@@ -83,7 +83,7 @@ function dampingFrequency(damping) {
 }
 
 function connectReverb(player, input, weight) {
-  const settings = player.reverbSettings;
+  const settings = player.settings?.('reverb') ?? player.reverbSettings;
   const dry = context.createGain();
   const wet = context.createGain();
   const mix = context.createGain();
@@ -96,7 +96,7 @@ function connectReverb(player, input, weight) {
   input.connect(dry).connect(mix);
   input.connect(preDelay);
   filter.connect(wet).connect(mix);
-  const amount = settings.enabled ? (1 - weight) * settings.maxWet : 0;
+  const amount = settings.enabled ? (settings.wet ?? ((1 - weight) * settings.maxWet)) : 0;
   dry.gain.value = 1 - amount;
   wet.gain.value = amount;
   player.reverb = { dry, wet, mix, preDelay, filter, amount, currentRoom: null, rooms: new Set(),
@@ -143,7 +143,7 @@ function selectReverbRoom(effect, duration, time) {
 
 function updateReverb(player, weight, time) {
   const effect = player.reverb;
-  const settings = player.reverbSettings;
+  const settings = player.settings?.('reverb') ?? player.reverbSettings;
   if (settings.preDelay !== effect.preDelaySeconds) {
     effect.preDelay.delayTime.setTargetAtTime(settings.preDelay, time, 0.02);
     effect.preDelaySeconds = settings.preDelay;
@@ -164,7 +164,7 @@ function updateReverb(player, weight, time) {
     }, 120);
   }
 
-  const amount = settings.enabled ? (1 - weight) * settings.maxWet : 0;
+  const amount = settings.enabled ? (settings.wet ?? ((1 - weight) * settings.maxWet)) : 0;
   if (amount === effect.amount) return;
   effect.dry.gain.setTargetAtTime(1 - amount, time, 0.02);
   effect.wet.gain.setTargetAtTime(amount, time, 0.02);
