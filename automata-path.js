@@ -104,6 +104,37 @@
  const triangle=makePath('Triangle',[{x:400,y:578},{x:670,y:578},{x:400,y:110},{x:130,y:578},{x:400,y:578}]);
  triangle.start=triangle.points[0];
  const paths={trace1:path,spiral1:makePath('1Spiral',singleSpiral,false),spiral3:makePath('3Spiral',triple),triangle};
+ function pentagonPaths(corners, origin) {
+  // Maximum multiplier for a vector from the centre before it hits an edge.
+  function edgeScale(dx, dy) {
+   let scale = Infinity;
+   for (let i = 0; i < corners.length; i++) {
+    const a = corners[i], b = corners[(i+1) % corners.length];
+    const ex = b.x-a.x, ey = b.y-a.y, outward = ex*dy - ey*dx;
+    if (outward > 0) scale = Math.min(scale, (ey*(origin.x-a.x) - ex*(origin.y-a.y))/outward);
+   }
+   return scale;
+  }
+  const spiral = singleSpiral.map(p => {
+   const dx = p.x-centre.x, dy = p.y-centre.y;
+   const radius = Math.hypot(dx, dy);
+   if (!radius) return {...origin};
+   const scale = 0.97 * radius / 156 * edgeScale(dx, dy);
+   return {x: origin.x + dx*scale, y: origin.y + dy*scale};
+  });
+  // A single affine fit keeps all three coils and their connectors smooth.
+  const offsets = triple.map(p => ({x: (p.x-centre.x)*1.25, y: p.y-centre.y}));
+  const scale = 0.97 * offsets.reduce((limit,p) => Math.min(limit, edgeScale(p.x,p.y)), Infinity);
+  const coils = offsets.map(p => ({x: origin.x+p.x*scale, y: origin.y+p.y*scale}));
+  return {
+   trace1: cornerPetals(origin, [corners[0], corners[2], corners[3]]),
+   petal5: fivePetal(corners),
+   spiral1: makePath('1Spiral', spiral, false),
+   spiral3: makePath('3Spiral', coils),
+   pentagon: makePath('Pentagon', [...corners, corners[0]])
+  };
+ }
+ path.pentagonPaths = pentagonPaths;
  path.cornerPetals = cornerPetals;
  path.fivePetal = fivePetal;
  path.paths=paths;
