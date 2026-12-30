@@ -37,6 +37,11 @@ function makeGuideMatrix(panel, name, changed) {
   const head = document.createElement('header');
   const title = document.createElement('h2');
   title.textContent = name + ' · Guide matrix';
+  const subtitle = document.createElement('small');
+  subtitle.textContent = ' - assign parameters to guide lines';
+  subtitle.style.fontSize = '0.72em';
+  subtitle.style.fontWeight = 'normal';
+  title.append(subtitle);
   const close = document.createElement('button');
   close.textContent = 'Close';
   close.onclick = () => popup.hidePopover();
