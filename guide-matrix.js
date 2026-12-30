@@ -1,30 +1,23 @@
-// Fields are specified in the units shown in the matrix. Choice targets use
-// their index on the line, then resolve to the original DSP setting.
-const matrixToggle = {choices: [false, true], labels: ['Off', 'On']};
 const matrixGroups = {
   source: ['Player', [
-    ['gain', 'Input gain (dB)', -24, 12], ['loop', 'Loop', matrixToggle],
-    ['enable', 'Pitch/Stretch', matrixToggle],
-    ['fft', 'Pitch/Stretch mode', {choices:[false,true], labels:['Signalsmith off','Signalsmith FFT']}],
     ['rate', 'Tape speed (×)', -10, 10], ['pitch', 'Signalsmith pitch (×)', 0.0625,16,'log']
   ]],
   lowpass: ['Lowpass', [
-    ['enabled','Enable',matrixToggle], ['cutoff','Cutoff (Hz)',20,20000,'log'],
-    ['minHz','Min cutoff (Hz)',20,20000,'log'], ['maxHz','Max cutoff (Hz)',200,20000,'log'],
-    ['slope','Slope (dB/oct)',{choices:[6,12,24,48]}]
+    ['cutoff','Cutoff (Hz)',20,20000,'log'],
+    ['minHz','Min cutoff (Hz)',20,20000,'log'], ['maxHz','Max cutoff (Hz)',200,20000,'log']
   ]],
   doppler: ['Doppler delay', [
-    ['enabled','Enable',matrixToggle], ['delay','Delay time (ms)',0,1000,0.001],
+    ['delay','Delay time (ms)',0,1000,0.001],
     ['minSeconds','Min delay (ms)',0,100,0.001], ['maxSeconds','Max delay (ms)',0,1000,0.001],
     ['pitchScale','Pitch bend (%)',0,200,0.01], ['wet','Wet mix (%)',0,100,0.01]
   ]],
   feedback: ['PingPong Delay', [
-    ['enabled','Enable',matrixToggle], ['seconds','Delay time (ms)',10,2000,0.001],
+    ['seconds','Delay time (ms)',10,2000,0.001],
     ['amount','Feedback (%)',0,90,0.01], ['cutoff','Lowpass cutoff (Hz)',100,20000,'log'],
-    ['wet','Wet mix (%)',0,100,0.01], ['pingPong','Ping-pong',matrixToggle]
+    ['wet','Wet mix (%)',0,100,0.01]
   ]],
   reverb: ['Reverb', [
-    ['enabled','Enable',matrixToggle], ['wet','Wet mix (%)',0,100,0.01],
+    ['wet','Wet mix (%)',0,100,0.01],
     ['duration','Room (s)',{choices:[0.6,1.2,2.4]}], ['preDelay','Pre-delay (ms)',0,150,0.001],
     ['damping','Damping (%)',0,100,0.01], ['maxWet','Max wet (%)',0,100,0.01]
   ]]
