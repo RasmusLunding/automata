@@ -3,12 +3,10 @@ const matrixGroups = {
     ['rate', 'Tape speed (×)', -10, 10], ['pitch', 'Signalsmith pitch (×)', 0.0625,16,'log']
   ]],
   lowpass: ['Lowpass', [
-    ['cutoff','Cutoff (Hz)',20,20000,'log'],
-    ['minHz','Min cutoff (Hz)',20,20000,'log'], ['maxHz','Max cutoff (Hz)',200,20000,'log']
+    ['cutoff','Cutoff (Hz)',20,20000,'log']
   ]],
   doppler: ['Doppler delay', [
     ['delay','Delay time (ms)',0,1000,0.001],
-    ['minSeconds','Min delay (ms)',0,100,0.001], ['maxSeconds','Max delay (ms)',0,1000,0.001],
     ['pitchScale','Pitch bend (%)',0,200,0.01], ['wet','Wet mix (%)',0,100,0.01]
   ]],
   feedback: ['PingPong Delay', [
