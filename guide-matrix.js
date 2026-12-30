@@ -44,8 +44,8 @@ function makeGuideMatrix(panel, name, changed) {
   title.append(subtitle);
   const close = document.createElement('button');
   close.textContent = 'Close';
-  close.title = 'Close Matrix (C or Esc)';
-  close.setAttribute('aria-keyshortcuts', 'C Escape Shift+F2');
+  close.title = 'Close Matrix (Esc)';
+  close.setAttribute('aria-keyshortcuts', 'Escape');
   close.onclick = () => popup.hidePopover();
   head.append(title, close);
   const gainLabel = document.createElement('label');
@@ -123,17 +123,10 @@ function makeGuideMatrix(panel, name, changed) {
     paint(performance.now());
   });
   document.addEventListener('keydown', event => {
-    if (!visible || event.defaultPrevented || event.isComposing) return;
-    const editing = event.target instanceof Element && (event.target.isContentEditable ||
-      event.target.closest('input:not([type="checkbox"]):not([type="radio"]), textarea, select, [role="textbox"]'));
-    const plainC = event.key.toLowerCase() === 'c' && !editing && !event.shiftKey &&
-      !event.ctrlKey && !event.altKey && !event.metaKey;
-    const shortcut = event.key === 'F2' && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
-    if (plainC || shortcut || event.key === 'Escape') {
-      event.preventDefault();
-      popup.hidePopover();
-      button.focus({preventScroll:true});
-    }
+    if (!visible || event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+    event.preventDefault();
+    popup.hidePopover();
+    button.focus({preventScroll:true});
   });
   function endpoint(choice, low, high, value, label) {
     const field = document.createElement(choice ? 'select' : 'input');
