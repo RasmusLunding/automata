@@ -56,8 +56,28 @@ function makeGuideMatrix(panel, name, changed) {
   empty.hidden = true;
   const table = document.createElement('table');
   table.innerHTML = '<thead><tr><th>Parameter</th><th>Guide line</th><th>Opposite side</th><th>Corner</th><th>Current</th></tr></thead>';
-  popup.append(head, gainLabel, ' ', filterLabel, empty, table);
+  const clear = document.createElement('button');
+  clear.type = 'button';
+  clear.textContent = 'Unassign all';
+  clear.disabled = true;
+  popup.append(head, gainLabel, ' ', filterLabel, ' ', clear, empty, table);
   const routes = new Set();
+  clear.onclick = () => {
+    for (const route of routes) {
+      route.source.value = '-1';
+      route.fromField.disabled = route.toField.disabled = true;
+      route.row.dataset.assigned = 'false';
+      route.cell.textContent = '—';
+      route.position = undefined;
+      route.line = -1;
+      delete values[route.group][route.key];
+      dirty.add(route.group);
+    }
+    routes.clear();
+    clear.disabled = true;
+    filterRows();
+    changed();
+  };
   function filterRows() {
     for (const body of table.tBodies) {
       let count = 0;
@@ -136,6 +156,7 @@ function makeGuideMatrix(panel, name, changed) {
       const route = {group,key,choice,unit,line:-1,from:low,to:high};
       const from = endpoint(choice,low,high,low,prefix+' at opposite side');
       const to = endpoint(choice,low,high,high,prefix+' at corner');
+      Object.assign(route, {source, row, fromField:from, toField:to});
       row.insertCell().append(from);
       row.insertCell().append(to);
       route.cell = row.insertCell();
@@ -157,6 +178,7 @@ function makeGuideMatrix(panel, name, changed) {
           route.position = undefined;
           delete values[group][key];
         } else routes.add(route);
+        clear.disabled = routes.size === 0;
         row.dataset.assigned = String(route.line >= 0);
         if (assignedOnly.checked) {
           if (route.line < 0 && row.contains(document.activeElement)) assignedOnly.focus();
