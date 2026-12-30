@@ -56,10 +56,30 @@ function makeGuideMatrix(panel, name, changed) {
   automatic.checked = true;
   automatic.onchange = changed;
   gainLabel.append(automatic, ' Automatic corner gain (Gain mixing)');
+  const filterLabel = document.createElement('label');
+  const assignedOnly = document.createElement('input');
+  assignedOnly.type = 'checkbox';
+  filterLabel.append(assignedOnly, ' Show assigned only');
+  const empty = document.createElement('p');
+  empty.textContent = 'No parameters assigned.';
+  empty.hidden = true;
   const table = document.createElement('table');
   table.innerHTML = '<thead><tr><th>Parameter</th><th>Guide line</th><th>Opposite side</th><th>Corner</th><th>Current</th></tr></thead>';
-  popup.append(head, gainLabel, table);
+  popup.append(head, gainLabel, ' ', filterLabel, empty, table);
   const routes = new Set();
+  function filterRows() {
+    for (const body of table.tBodies) {
+      let count = 0;
+      for (const row of body.querySelectorAll('tr[data-assigned]')) {
+        row.hidden = assignedOnly.checked && row.dataset.assigned !== 'true';
+        if (!row.hidden) count++;
+      }
+      body.hidden = count === 0;
+    }
+    table.hidden = assignedOnly.checked && routes.size === 0;
+    empty.hidden = !table.hidden;
+  }
+  assignedOnly.onchange = filterRows;
   const values = {};
   const dirty = new Set();
   let active = false;
@@ -112,6 +132,7 @@ function makeGuideMatrix(panel, name, changed) {
     values[group] = {};
     for (const [key,label,domain,max,unit] of params) {
       const row = body.insertRow();
+      row.dataset.assigned = 'false';
       row.insertCell().textContent = label;
       const source = document.createElement('select');
       const prefix = name + ' ' + groupName + ' ' + label;
@@ -145,6 +166,11 @@ function makeGuideMatrix(panel, name, changed) {
           route.position = undefined;
           delete values[group][key];
         } else routes.add(route);
+        row.dataset.assigned = String(route.line >= 0);
+        if (assignedOnly.checked) {
+          if (route.line < 0 && row.contains(document.activeElement)) assignedOnly.focus();
+          filterRows();
+        }
         dirty.add(group);
         changed();
       };
